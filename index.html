@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <title>Book Library</title>
+    <style>
+        body { font-family: sans-serif; background: #f4f7f6; padding: 20px; margin: 0; }
+        header { text-align: center; background: #34495e; color: white; padding: 20px; border-radius: 8px; }
+        
+        .search-box { margin-top: 15px; display: flex; justify-content: center; gap: 10px; }
+        input, select, button { padding: 10px; border-radius: 5px; border: 1px solid #ccc; font-size: 16px; }
+ 
+        .search-btn { background: #3498db; color: white; border: none; cursor: pointer; }
+        .fav-btn { background: #27ae60; color: white; border: none; cursor: pointer; width: 100%; padding: 8px; }
+        .remove-btn { background: #e74c3c; color: white; border: none; cursor: pointer; width: 100%; padding: 8px; }
+        .book-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 20px; margin-top: 20px; }
+        .book-card { background: white; padding: 15px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); text-align: center; }
+        .book-card img { width: 100%; height: 250px; object-fit: cover; border-radius: 5px; }
+        .book-card h3 { font-size: 16px; margin: 10px 0; height: 40px; overflow: hidden; }
+
+        #favoritesSection { background: #fff3cd; padding: 20px; border-radius: 10px; margin-bottom: 30px; border: 2px dashed #ffeeba; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>📚 Gutenberg Кітапханасы</h1>
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="Кітап атын жазыңыз...">
+            <select id="genreSelect">
+                <option value="">Барлық жанрлар</option>
+                <option value="Fiction">Fiction</option>
+                <option value="Drama">Drama</option>
+                <option value="History">History</option>
+            </select>
+            <button id="searchBtn" class="search-btn">Іздеу</button>
+        </div>
+    </header>
+
+    <div id="favoritesSection" class="hidden">
+        <h2>⭐ Таңдаулы кітаптар</h2>
+        <div id="favoritesList" class="book-grid"></div>
+    </div>
+
+    <h2>📖 Барлық кітаптар</h2>
+    <div id="bookList" class="book-grid"></div>
+
+    <script>
+        const bookList = document.getElementById('bookList');
+        const favoritesList = document.getElementById('favoritesList');
+        const favoritesSection = document.getElementById('favoritesSection');
+        const searchInput = document.getElementById('searchInput');
+        const genreSelect = document.getElementById('genreSelect');
+        const searchBtn = document.getElementById('searchBtn');
+
+        let allBooks = [];  
+        let favorites = []; 
+
+        async function loadBooks() {
+            const response = await fetch('https://gutendex.com/books/?page=2');
+            const data = await response.json();
+            allBooks = data.results;
+            renderBooks(allBooks);
+        }
+
+        function renderBooks(data) {
+            bookList.innerHTML = "";
+            data.forEach(book => {
+                const card = createCard(book, false);
+                bookList.appendChild(card);
+            });
+        }
+
+        function createCard(book, isFav) {
+            const div = document.createElement('div');
+            div.className = 'book-card';
+            const img = book.formats['image/jpeg'] || 'https://via.placeholder.com/150';
+            
+            div.innerHTML = `
+                <img src="${img}">
+                <h3>${book.title}</h3>
+                <button class="${isFav ? 'remove-btn' : 'fav-btn'}">
+                    ${isFav ? 'Өшіру' : 'Таңдаулыға қосу'}
+                </button>
+            `;
+
+            div.querySelector('button').onclick = () => {
+                isFav ? removeFromFav(book.id) : addToFav(book);
+            };
+            return div;
+        }
+        function startFiltering() {
+            const term = searchInput.value.toLowerCase();
+            const genre = genreSelect.value;
+
+            const result = allBooks.filter(book => {
+                const nameCheck = book.title.toLowerCase().includes(term);
+                const genreCheck = genre === "" || book.subjects.some(s => s.includes(genre));
+                return nameCheck && genreCheck;
+            });
+
+            renderBooks(result);
+        }
+        function addToFav(book) {
+            if (!favorites.find(f => f.id === book.id)) {
+                favorites.push(book);
+                refreshFavs();
+            }
+        }
+
+        function removeFromFav(id) {
+            favorites = favorites.filter(f => f.id !== id);
+            refreshFavs();
+        }
+
+        function refreshFavs() {
+            favoritesList.innerHTML = "";
+            if (favorites.length > 0) {
+                favoritesSection.classList.remove('hidden');
+                favorites.forEach(book => {
+                    favoritesList.appendChild(createCard(book, true));
+                });
+            } else {
+                favoritesSection.classList.add('hidden');
+            }
+        }
+        searchBtn.onclick = startFiltering;
+
+        loadBooks();
+    </script>
+</body>
+</html>
